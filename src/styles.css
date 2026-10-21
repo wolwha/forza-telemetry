@@ -1,0 +1,798 @@
+:root { font-family: Inter, "Segoe UI", Arial, sans-serif; color: #e9f2f8; background: transparent; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: transparent; }
+
+.hud {
+  width: 390px;
+  height: 465px;
+  position: relative;
+  transform-origin: top left;
+  padding: 18px 20px 10px;
+  border: 1px solid rgba(184, 224, 243, 0.22);
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(7, 15, 23, 0.93), rgba(10, 20, 29, 0.82));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 10px 35px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.hud::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(120, 211, 248, 0.10);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.hud.editing {
+  border-color: rgba(96, 218, 255, 0.9);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 20px rgba(40, 206, 255, 0.38);
+  -webkit-app-region: drag;
+  cursor: move;
+}
+
+header {
+  height: 24px;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  color: #c4d7e0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #627985;
+  flex-shrink: 0;
+}
+
+.live-dot.active {
+  background: #51e6b0;
+  box-shadow: 0 0 8px #51e6b0;
+}
+
+.sample {
+  color: #657b88;
+  font-size: 8px;
+  letter-spacing: 0.8px;
+}
+
+/* ================== Record 버튼 (Tuning Dynamics 타이틀 옆) ================== */
+.record-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 12px;
+  cursor: pointer;
+  height: 19px;
+  padding: 0 7px;
+  background: rgba(22, 6, 10, 0.72);
+  border: 1px solid rgba(255, 71, 87, 0.4);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  -webkit-app-region: no-drag;
+  outline: none;
+}
+
+.record-btn:hover {
+  border-color: rgba(255, 71, 87, 0.9);
+  background: rgba(48, 10, 18, 0.9);
+  box-shadow: 0 0 10px rgba(255, 71, 87, 0.45);
+  transform: scale(1.04);
+}
+
+.record-btn:active {
+  transform: scale(0.96);
+}
+
+/* 비기록 중: 빨간 점 버튼 */
+.record-btn.is-idle {
+  padding: 0 6px;
+}
+
+.record-dot-icon {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff3344;
+  box-shadow: 0 0 7px #ff3344;
+  display: inline-block;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.record-btn.is-idle:hover .record-dot-icon {
+  transform: scale(1.25);
+  box-shadow: 0 0 11px #ff2236;
+}
+
+/* 기록 중: 정지 버튼 */
+.record-btn.is-recording {
+  background: linear-gradient(135deg, rgba(65, 12, 20, 0.95), rgba(35, 6, 12, 0.95));
+  border-color: #ff4d60;
+  box-shadow: 0 0 10px rgba(255, 77, 96, 0.5);
+  animation: recPulse 1.8s infinite ease-in-out;
+  padding: 0 7px 0 6px;
+}
+
+.record-stop-icon {
+  width: 8px;
+  height: 8px;
+  background: #ff4757;
+  border-radius: 1.5px;
+  display: inline-block;
+  box-shadow: 0 0 6px #ff4757;
+}
+
+.record-time-text {
+  font-family: "Arial Narrow", monospace, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #ffb8b8;
+  letter-spacing: 0.6px;
+  text-shadow: 0 0 4px rgba(255, 100, 120, 0.6);
+}
+
+@keyframes recPulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(255, 71, 87, 0.4);
+    border-color: rgba(255, 71, 87, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(255, 71, 87, 0.75);
+    border-color: rgba(255, 130, 140, 1);
+  }
+}
+
+/* ================== 프로그램 닫기 버튼 (우상단) ================== */
+.app-close-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid rgba(175, 220, 240, 0.16);
+  background: rgba(10, 24, 34, 0.65);
+  color: #8da4b2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.18s ease;
+  -webkit-app-region: no-drag;
+  outline: none;
+}
+
+.app-close-btn:hover {
+  background: rgba(255, 60, 80, 0.25);
+  border-color: rgba(255, 80, 100, 0.8);
+  color: #ff6b81;
+  box-shadow: 0 0 9px rgba(255, 60, 80, 0.5);
+  transform: scale(1.08);
+}
+
+.app-close-btn:active {
+  transform: scale(0.92);
+}
+
+.close-svg {
+  display: block;
+}
+
+/* ================== 기록 완료 토스트 알림 ================== */
+.save-toast {
+  position: absolute;
+  top: 36px;
+  left: 18px;
+  right: 18px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  background: linear-gradient(135deg, rgba(5, 22, 34, 0.96), rgba(3, 14, 22, 0.94));
+  border: 1px solid rgba(81, 230, 176, 0.65);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 15px rgba(81, 230, 176, 0.35);
+  backdrop-filter: blur(12px);
+  animation: toastSlideDown 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+  -webkit-app-region: no-drag;
+}
+
+@keyframes toastSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.toast-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.toast-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.toast-title {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #51e6b0;
+  letter-spacing: 0.5px;
+}
+
+.toast-filename {
+  font-size: 7.5px;
+  color: #c4dbe6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: monospace;
+}
+
+.toast-open-btn {
+  background: rgba(81, 230, 176, 0.18);
+  border: 1px solid rgba(81, 230, 176, 0.5);
+  color: #72f7c6;
+  font-size: 7.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.toast-open-btn:hover {
+  background: rgba(81, 230, 176, 0.35);
+  border-color: #51e6b0;
+  box-shadow: 0 0 8px rgba(81, 230, 176, 0.4);
+}
+
+.toast-close-btn {
+  background: transparent;
+  border: none;
+  color: #6d8896;
+  cursor: pointer;
+  font-size: 9px;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.toast-close-btn:hover {
+  color: #e5f2f7;
+}
+
+.edit-banner {
+  position: absolute;
+  z-index: 4;
+  left: 19px;
+  right: 19px;
+  top: 39px;
+  padding: 5px;
+  text-align: center;
+  border: 1px solid rgba(102, 225, 255, 0.5);
+  border-radius: 3px;
+  color: #93eaff;
+  background: rgba(8, 29, 41, 0.86);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.resize-handle {
+  position: absolute;
+  z-index: 10;
+  right: 5px;
+  bottom: 5px;
+  width: 19px;
+  height: 19px;
+  cursor: nwse-resize;
+  -webkit-app-region: no-drag;
+  background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(128, 231, 255, 0.85) 4px 5px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+/* ================== 중앙 차량 & 타이어 뷰 ================== */
+.vehicle {
+  height: 337px;
+  position: relative;
+  margin-top: 6px;
+  border-top: 1px solid rgba(175, 220, 240, 0.11);
+  border-bottom: 1px solid rgba(175, 220, 240, 0.11);
+  background: linear-gradient(90deg, transparent 49.7%, rgba(145, 206, 229, 0.08) 50%, transparent 50.3%);
+}
+
+.vehicle:not(.vehicle-tuning)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 11%;
+  right: 11%;
+  border-top: 1px dashed rgba(145, 206, 229, 0.11);
+}
+
+.car {
+  position: absolute;
+  width: 142px;
+  height: 260px;
+  left: 104px;
+  top: 34px;
+  z-index: 1;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+}
+.car-shadow { fill: #02070b; }
+.car-body { fill: url(#paint); stroke: #e9f7ff; stroke-opacity: 0.56; stroke-width: 1.2; }
+.glass { fill: #132c3b; stroke: #86bed3; stroke-opacity: 0.65; stroke-width: 0.7; }
+.rear { fill: #183440; }
+.stripe { fill: #a3c7d5; fill-opacity: 0.42; }
+.hood { fill: none; stroke: #536a75; stroke-width: 1; }
+.steering { fill: none; stroke: #e5f3f8; stroke-width: 1.7; }
+.light { stroke: #d8f7ff; stroke-width: 3; stroke-linecap: round; }
+
+.wheel {
+  position: absolute;
+  width: 82px;
+  z-index: 2;
+  font-size: 8px;
+  color: #b8ccd7;
+}
+.wheel-fl, .wheel-rl { left: 8px; }
+.wheel-fr, .wheel-rr { right: 8px; }
+.wheel-fl, .wheel-fr { top: 25px; }
+.wheel-rl, .wheel-rr { bottom: 23px; }
+
+.wheel-label {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  margin-bottom: 4px;
+  color: #d6e8ef;
+}
+.wheel-label span:last-child { color: #73ddff; }
+
+.meter {
+  height: 77px;
+  width: 13px;
+  border: 1px solid rgba(192, 234, 248, 0.26);
+  padding: 1px;
+  position: relative;
+  background: rgba(2, 9, 14, 0.8);
+}
+.meter i { position: absolute; left: 1px; right: 1px; bottom: 1px; }
+.stress-fill { background: linear-gradient(to top, #f0a64d, #ef6154); opacity: 0.88; }
+.load-fill { background: #4fb9df; opacity: 0.76; }
+
+.metric {
+  position: absolute;
+  left: 19px;
+  top: 23px;
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.metric b { font-size: 7px; color: #77909d; letter-spacing: 0.4px; }
+.metric span { color: #e9f9ff; font-weight: bold; }
+.metric.load { top: 38px; }
+.wheel-rl .metric, .wheel-rr .metric { top: 22px; }
+.wheel-rl .load, .wheel-rr .load { top: 37px; }
+
+/* ================== 중앙 튜닝 모드 & 실시간 누적 그래프 ================== */
+.vehicle-tuning {
+  background: rgba(3, 10, 16, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.tuning-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 4px 4px;
+  position: relative;
+}
+
+/* 상단 튜닝 스탯 칩 바 */
+.tuning-stats-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 5px;
+  z-index: 2;
+}
+
+.tuning-stat-chip {
+  flex: 1;
+  background: rgba(8, 22, 33, 0.75);
+  border: 1px solid rgba(100, 195, 230, 0.18);
+  border-radius: 6px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.tuning-stat-chip.gear-chip {
+  flex: 0 0 46px;
+  text-align: center;
+  align-items: center;
+  border-color: rgba(255, 175, 60, 0.35);
+  background: linear-gradient(180deg, rgba(35, 25, 12, 0.7), rgba(12, 22, 30, 0.7));
+}
+
+.stat-label {
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #7997a6;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.stat-value {
+  font-family: "Arial Narrow", Impact, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #e9f7ff;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
+  margin-top: 1px;
+}
+.stat-value small {
+  font-size: 8px;
+  color: #7b9dad;
+  margin-left: 2px;
+  font-family: Inter, sans-serif;
+  font-weight: normal;
+}
+
+.gear-val {
+  color: #ffb830;
+  font-size: 19px;
+  text-shadow: 0 0 8px rgba(255, 184, 48, 0.4);
+}
+.speed-val { color: #6be3ff; }
+.rpm-val { color: #ffa834; }
+.boost-val { color: #51e6b0; }
+
+.stat-sub {
+  font-size: 6.5px;
+  color: #637f8f;
+  letter-spacing: 0.4px;
+  margin-top: 1px;
+}
+
+/* 캔버스 그래프 컨테이너 */
+.tuning-graph-wrapper {
+  flex: 1;
+  position: relative;
+  background: rgba(2, 7, 12, 0.75);
+  border: 1px solid rgba(96, 218, 255, 0.16);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.6);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.tuning-graph-wrapper.is-recording {
+  border-color: rgba(255, 71, 87, 0.5);
+  box-shadow: inset 0 0 16px rgba(255, 50, 70, 0.15), 0 0 12px rgba(255, 71, 87, 0.25);
+}
+
+.tuning-rec-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  background: rgba(24, 6, 10, 0.85);
+  border: 1px solid rgba(255, 71, 87, 0.55);
+  border-radius: 4px;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #ff5566;
+  pointer-events: none;
+  z-index: 3;
+  animation: recPulse 1.8s infinite ease-in-out;
+}
+
+.tuning-rec-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff3344;
+  box-shadow: 0 0 5px #ff3344;
+}
+
+.tuning-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.graph-axis-labels {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  font-size: 6.5px;
+  font-family: monospace;
+  color: rgba(140, 190, 215, 0.35);
+  text-align: right;
+}
+
+/* 하단 범례 및 필터 바 */
+.tuning-legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  padding: 0 2px;
+  z-index: 2;
+}
+
+.legend-items {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.legend-tag {
+  background: rgba(7, 21, 31, 0.85);
+  border: 1px solid rgba(120, 200, 230, 0.15);
+  border-radius: 4px;
+  color: #9ab4c2;
+  font-size: 7.5px;
+  padding: 2px 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.legend-tag:hover {
+  border-color: rgba(100, 220, 255, 0.45);
+  color: #e5f6ff;
+  background: rgba(12, 33, 48, 0.95);
+}
+
+.legend-tag.active {
+  border-color: rgba(100, 220, 255, 0.6);
+  color: #e5f6ff;
+  box-shadow: 0 0 6px rgba(80, 200, 255, 0.2);
+}
+
+.legend-tag.inactive {
+  opacity: 0.35;
+  filter: grayscale(0.75);
+  border-color: rgba(120, 200, 230, 0.08);
+  background: rgba(4, 12, 18, 0.5);
+  color: #617b8a;
+}
+.legend-tag.inactive:hover {
+  opacity: 0.7;
+  filter: grayscale(0.2);
+}
+.legend-tag.inactive .legend-num {
+  color: #6b8696;
+}
+.legend-tag.inactive .dot {
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.legend-num {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot-speed { background: #00d2ff; box-shadow: 0 0 4px #00d2ff; }
+.dot-rpm { background: #ff9f1a; box-shadow: 0 0 4px #ff9f1a; }
+.dot-throttle { background: #00ff9d; box-shadow: 0 0 4px #00ff9d; }
+.dot-brake { background: #ff4757; box-shadow: 0 0 4px #ff4757; }
+.dot-gforce { background: #c56cf0; box-shadow: 0 0 4px #c56cf0; }
+
+.filter-reset-btn {
+  background: transparent;
+  border: 1px solid rgba(120, 200, 230, 0.2);
+  color: #6e8d9e;
+  border-radius: 4px;
+  font-size: 7px;
+  padding: 2px 6px;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+}
+.filter-reset-btn:hover {
+  color: #9fe5ff;
+  border-color: rgba(100, 220, 255, 0.5);
+}
+
+/* ================== 하단 FOOTER & 모드 스위치 ================== */
+footer {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  margin-top: 2px;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  text-align: center;
+  margin-left: auto;
+}
+
+.g-metric {
+  min-width: 80px;
+}
+
+label {
+  display: block;
+  color: #76909d;
+  font-size: 7.5px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+
+output {
+  font-family: "Arial Narrow", Impact, sans-serif;
+  font-size: 22px;
+  letter-spacing: 1.2px;
+  color: #d8f6ff;
+  text-shadow: 0 0 12px rgba(65, 211, 255, 0.4);
+}
+output.negative { color: #b7d6e6; }
+output small {
+  font-family: inherit;
+  font-size: 10px;
+  color: #7d9fad;
+}
+
+.divider {
+  height: 26px;
+  border-left: 1px solid rgba(174, 222, 240, 0.18);
+}
+
+/* ================== 좌하단 슬라이드 버튼 (ModeSwitch) ================== */
+.mode-switch-container {
+  display: inline-flex;
+  padding: 2px;
+  background: rgba(3, 11, 18, 0.85);
+  border: 1px solid rgba(120, 211, 248, 0.22);
+  border-radius: 17px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mode-switch-container:hover {
+  border-color: rgba(96, 218, 255, 0.55);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6), 0 0 10px rgba(50, 200, 255, 0.25);
+}
+
+.mode-slider {
+  position: relative;
+  display: flex;
+  width: 124px;
+  height: 30px;
+  outline: none;
+}
+
+.mode-slider-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: calc(50% - 2px);
+  border-radius: 13px;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.34, 1.45, 0.64, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.mode-slider.is-tire .mode-slider-thumb {
+  transform: translateX(2px);
+  background: linear-gradient(135deg, rgba(28, 88, 122, 0.95), rgba(14, 52, 78, 0.95));
+  border: 1px solid rgba(100, 220, 255, 0.65);
+  box-shadow: 0 0 10px rgba(80, 200, 255, 0.45);
+}
+
+.mode-slider.is-tuning .mode-slider-thumb {
+  transform: translateX(calc(100% + 2px));
+  background: linear-gradient(135deg, rgba(220, 115, 20, 0.95), rgba(165, 60, 12, 0.95));
+  border: 1px solid rgba(255, 175, 55, 0.75);
+  box-shadow: 0 0 12px rgba(255, 150, 40, 0.5);
+}
+
+.mode-btn {
+  flex: 1;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  color: #728d9c;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  transition: color 0.2s ease;
+}
+
+.mode-btn:hover {
+  color: #c9e4f2;
+}
+
+.mode-btn.active {
+  color: #ffffff;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+}
+
+.mode-icon {
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* ================== 힌트 ================== */
+.hint {
+  position: absolute;
+  right: 15px;
+  bottom: 0;
+  margin: 0;
+  color: #536b78;
+  font-size: 7px;
+  letter-spacing: 0.7px;
+}
+.editing .hint { color: #65dfff; }

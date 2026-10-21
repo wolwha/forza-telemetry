@@ -1,0 +1,54 @@
+{
+  "name": "fh6-overlay-sample",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Sample Electron HUD overlay for Forza Horizon 6",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "electron . --dev",
+    "build": "tsc -b && vite build --base=./",
+    "package:win": "npm run build && electron-builder --win nsis --x64",
+    "preview": "vite preview",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^26.15.3",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.1",
+    "wait-on": "^8.0.1"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "build": {
+    "appId": "com.local.fh6telemetryoverlay",
+    "productName": "FH6 Telemetry Overlay",
+    "directories": {
+      "output": "outputs/release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
