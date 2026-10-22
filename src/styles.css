@@ -354,7 +354,7 @@ header {
 
 .wheel {
   position: absolute;
-  width: 82px;
+  width: 86px;
   z-index: 2;
   font-size: 8px;
   color: #b8ccd7;
@@ -397,8 +397,41 @@ header {
 .metric b { font-size: 7px; color: #77909d; letter-spacing: 0.4px; }
 .metric span { color: #e9f9ff; font-weight: bold; }
 .metric.load { top: 38px; }
+.metric.temp { top: 53px; }
 .wheel-rl .metric, .wheel-rr .metric { top: 22px; }
 .wheel-rl .load, .wheel-rr .load { top: 37px; }
+.wheel-rl .temp, .wheel-rr .temp { top: 52px; }
+
+.metric.temp span {
+  font-family: "Arial Narrow", monospace, sans-serif;
+  letter-spacing: 0.2px;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+
+.metric.temp small {
+  font-size: 6.5px;
+  font-weight: normal;
+  color: #8da4b3;
+  margin-left: 1px;
+  font-family: Inter, sans-serif;
+}
+
+/* 타이어 온도 상태별 색상 테마 */
+.metric.temp.temp-cool span {
+  color: #60d2ff;
+}
+.metric.temp.temp-optimal span {
+  color: #51e6b0;
+  text-shadow: 0 0 6px rgba(81, 230, 176, 0.45);
+}
+.metric.temp.temp-warm span {
+  color: #ffaa33;
+  text-shadow: 0 0 5px rgba(255, 170, 51, 0.35);
+}
+.metric.temp.temp-hot span {
+  color: #ff4757;
+  text-shadow: 0 0 8px rgba(255, 71, 87, 0.6);
+}
 
 /* ================== 중앙 튜닝 모드 & 실시간 누적 그래프 ================== */
 .vehicle-tuning {

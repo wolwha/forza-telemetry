@@ -35,10 +35,22 @@ const sampleTelemetry: TelemetryData = {
 
 /**
  * [타이어 게이지 컴포넌트]
- * 각 바퀴의 응력(Stress: 슬립 마찰도)과 하중(Load: 서스펜션 압축률)을
- * 시각적인 세로 바 게이지와 수치 퍼센트로 표시합니다.
+ * 각 바퀴의 응력(Stress: 슬립 마찰도), 하중(Load: 서스펜션 압축률), 온도(Temp: 섭씨)를
+ * 시각적인 세로 바 게이지와 수치로 표시합니다.
  */
-function WheelGauge({ corner, stress, load }: WheelProps) {
+function WheelGauge({ corner, stress, load, temp }: WheelProps) {
+  // 온도에 따른 상태 클래스 (70°C 미만: 차가움, 70~100°C: 최적/그립, 101~115°C: 주의, 116°C 이상: 과열)
+  const tempClass =
+    temp === undefined
+      ? ''
+      : temp < 70
+        ? 'temp-cool'
+        : temp <= 100
+          ? 'temp-optimal'
+          : temp <= 115
+            ? 'temp-warm'
+            : 'temp-hot'
+
   return (
     <div className={`wheel wheel-${corner.toLowerCase()}`}>
       <div className="wheel-label">
@@ -58,6 +70,19 @@ function WheelGauge({ corner, stress, load }: WheelProps) {
       <div className="metric load">
         <b>LOAD</b>
         <span>{load}%</span>
+      </div>
+      <div className={`metric temp ${tempClass}`}>
+        <b>TEMP</b>
+        <span>
+          {temp !== undefined ? (
+            <>
+              {temp}
+              <small>°C</small>
+            </>
+          ) : (
+            '--'
+          )}
+        </span>
       </div>
     </div>
   )
@@ -237,10 +262,30 @@ export default function App() {
         torque: Math.round(throttle * 6.5 + 200),
         distanceTraveled: Math.round(t * 40),
         wheels: [
-          { corner: 'FL', stress: Math.round(45 + Math.abs(latG) * 35), load: Math.round(25 + latG * 12) },
-          { corner: 'FR', stress: Math.round(45 + Math.abs(latG) * 40), load: Math.round(25 - latG * 12) },
-          { corner: 'RL', stress: Math.round(35 + Math.abs(latG) * 25), load: Math.round(20 + latG * 10) },
-          { corner: 'RR', stress: Math.round(35 + Math.abs(latG) * 30), load: Math.round(20 - latG * 10) },
+          {
+            corner: 'FL',
+            stress: Math.round(45 + Math.abs(latG) * 35),
+            load: Math.round(25 + latG * 12),
+            temp: Math.round(82 + Math.abs(latG) * 12 + Math.sin(t * 0.3) * 4),
+          },
+          {
+            corner: 'FR',
+            stress: Math.round(45 + Math.abs(latG) * 40),
+            load: Math.round(25 - latG * 12),
+            temp: Math.round(87 + Math.abs(latG) * 14 + Math.cos(t * 0.3) * 4),
+          },
+          {
+            corner: 'RL',
+            stress: Math.round(35 + Math.abs(latG) * 25),
+            load: Math.round(20 + latG * 10),
+            temp: Math.round(75 + Math.abs(latG) * 8 + Math.sin(t * 0.25) * 3),
+          },
+          {
+            corner: 'RR',
+            stress: Math.round(35 + Math.abs(latG) * 30),
+            load: Math.round(20 - latG * 10),
+            temp: Math.round(79 + Math.abs(latG) * 9 + Math.cos(t * 0.25) * 3),
+          },
         ],
       }
 
@@ -319,7 +364,7 @@ export default function App() {
     const exportData = {
       metadata: {
         app: 'FH6 Telemetry Overlay',
-        version: '1.0',
+        version: '0.3.1',
         recordedAt: startTime.toISOString(),
         completedAt: endTime.toISOString(),
         durationSeconds,

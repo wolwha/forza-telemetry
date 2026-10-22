@@ -1,6 +1,6 @@
 {
   "name": "fh6-overlay-sample",
-  "version": "0.2.1",
+  "version": "0.3.1",
   "private": true,
   "description": "Sample Electron HUD overlay for Forza Horizon 6",
   "main": "electron/main.cjs",

@@ -45,15 +45,20 @@ function parseTelemetry(packet) {
   const s8 = (offset) => packet.readInt8(offset)     // 1바이트 부호 있는 정수 (-128~127)
 
   // 4개 타이어(FL, FR, RL, RR) 각각의 서스펜션/슬립/온도 데이터를 추출하는 헬퍼
-  const wheel = (corner, suspensionOffset, combinedSlipOffset, tempOffset) => ({
-    corner,
-    // stress: 타이어 슬립률(타이어 마찰 한계 근접도)을 0~100% 점수로 환산
-    stress: percent(f(combinedSlipOffset)),
-    // load: 서스펜션 압축률(0~1)을 0~100% 값으로 환산
-    load: Math.round(clamp(f(suspensionOffset) * 100, 0, 100)),
-    // temp: 타이어 온도 (섭씨)
-    temp: Math.round(f(tempOffset)),
-  })
+  // 포르자 Data Out의 타이어 온도는 화씨(°F) 단위이므로 섭씨(°C)로 변환: (F - 32) * 5 / 9
+  const wheel = (corner, suspensionOffset, combinedSlipOffset, tempOffset) => {
+    const rawTempF = f(tempOffset)
+    const tempC = rawTempF > 0 ? Math.round((rawTempF - 32) * (5 / 9)) : 0
+    return {
+      corner,
+      // stress: 타이어 슬립률(타이어 마찰 한계 근접도)을 0~100% 점수로 환산
+      stress: percent(f(combinedSlipOffset)),
+      // load: 서스펜션 압축률(0~1)을 0~100% 값으로 환산
+      load: Math.round(clamp(f(suspensionOffset) * 100, 0, 100)),
+      // temp: 타이어 온도 (섭씨 °C)
+      temp: tempC,
+    }
+  }
 
   // 차량 주행 속도 (m/s → km/h 변환)
   const rawSpeed = f(256) // m/s 단위
