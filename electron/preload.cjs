@@ -34,5 +34,9 @@ contextBridge.exposeInMainWorld('overlay', {
 
   // 8. 녹화 데이터가 저장된 폴더를 운영체제 파일 탐색기로 열기
   openFolder: (targetPath) => ipcRenderer.send('open-folder', targetPath),
+
+  // 9. 튜닝 목적(tuningPurpose) 동기화
+  setTuningPurpose: (purpose) => ipcRenderer.send('set-tuning-purpose', purpose),
+  setCategory: (category) => ipcRenderer.send('set-category', category),
 })
 

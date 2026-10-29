@@ -7,6 +7,7 @@ const { app, BrowserWindow, globalShortcut, ipcMain, shell } = require('electron
 const dgram = require('node:dgram') // UDP 소켓 통신을 위한 모듈 (텔레메트리 수신용)
 const fs = require('node:fs')       // 파일 시스템 접근 모듈 (설정값 저장/읽기용)
 const path = require('node:path')   // 파일/디렉토리 경로 처리 모듈
+const { WebSocketServer, WebSocket } = require('ws') // Next.js 등 외부 웹 페이지 연동용 웹소켓 모듈
 
 // [전역 상태 및 환경 설정 변수]
 const isDev = process.argv.includes('--dev') // CLI 인자에 --dev가 포함되어 있는지 여부 (개발 모드 플래그)
@@ -17,6 +18,11 @@ let telemetrySocket                           // UDP 소켓 객체
 let lastTelemetrySentAt = 0                   // 렌더러로 마지막 데이터를 보낸 시각 (전송 주기 제한용, 약 30fps)
 let viteServer                                // 개발 모드 시 백그라운드에서 실행되는 내장 Vite 서버 인스턴스
 const telemetryPort = Number(process.env.FH6_PORT || 20440) // 포르자 Data Out 수신 포트 (기본값: 20440)
+const wsPort = Number(process.env.FH6_WS_PORT || process.env.WS_PORT || 8080) // 외부 연동용 웹소켓 포트 (기본값: 8080)
+let wss = null                                // 웹소켓 서버 인스턴스
+let lastWsSentAt = 0                          // 웹소켓 브로드캐스트 스로틀링 시각
+let lastTelemetryData = null                  // 신규 접속 클라이언트 즉시 전송용 최신 패킷 캐시
+let currentTuningPurpose = '자동'             // 현재 선택된 튜닝 목적 (자동, 로드레이스, 비포장, 크로스컨트리, 드래그, 드리프트)
 const defaultSize = { width: 320, height: 382 }            // 오버레이 기본 너비 및 높이
 
 // [유틸리티 함수]
@@ -75,14 +81,20 @@ function parseTelemetry(packet) {
   const boost = Math.max(0, Number(f(284).toFixed(1))) // 터보/슈퍼차저 부스트 압력 (PSI)
 
   return {
+    timestamp: Date.now(),
     isLive: true,
     isRaceOn: i(0) === 1,              // 게임 내 레이스/주행 중 여부 (1이면 주행 중)
     lateralG: f(20) / 9.80665,         // 횡가속도 (G 단위)
     longitudinalG: f(28) / 9.80665,    // 전후가속도 (G 단위)
-    speed,
-    currentEngineRpm,
-    engineMaxRpm,
-    engineIdleRpm,
+    speed,                             // 주행 속도 (km/h 정수)
+    speedKmh: speed,                   // km/h 단위 명시 필드
+    speedMs: Number(rawSpeed.toFixed(2)), // m/s 단위 원시 속도 필드
+    currentEngineRpm,                  // 엔진 현재 회전수 (RPM)
+    rpm: currentEngineRpm,             // 외부 페이지/대시보드 호환용 별칭 (RPM)
+    engineMaxRpm,                      // 엔진 최대 RPM
+    maxRpm: engineMaxRpm,              // 외부 대시보드 호환용 별칭
+    engineIdleRpm,                     // 엔진 아이들 RPM
+    idleRpm: engineIdleRpm,            // 외부 대시보드 호환용 별칭
     power,
     torque,
     boost,
@@ -103,9 +115,87 @@ function parseTelemetry(packet) {
 }
 
 /**
+ * [웹소켓 브리지 서버 시작]
+ * Next.js 대시보드 등 외부 웹 페이지나 서드파티 앱과 연동할 수 있도록 웹소켓 서버를 구동합니다.
+ * 기본 포트는 8080이며, 환경 변수 WS_PORT 또는 FH6_WS_PORT로 변경할 수 있습니다.
+ */
+function startWebSocketServer() {
+  try {
+    wss = new WebSocketServer({ port: wsPort })
+
+    wss.on('listening', () => {
+      console.log(`[WebSocket] Telemetry bridge server running on ws://localhost:${wsPort}`)
+    })
+
+    wss.on('connection', (ws, req) => {
+      const clientIp = req?.socket?.remoteAddress || 'unknown'
+      console.log(`[WebSocket] External client connected from ${clientIp}. Total connected clients: ${wss.clients.size}`)
+
+      // 클라이언트 접속 시 최근 수신된 유효 텔레메트리 데이터(또는 현재 선택된 tuningPurpose 기본값)를 1회 즉시 전송
+      const initialPayload = lastTelemetryData || {
+        timestamp: Date.now(),
+        tuningPurpose: currentTuningPurpose,
+        category: currentTuningPurpose,
+        isLive: false,
+        isRaceOn: false,
+        speed: 0,
+        speedKmh: 0,
+        speedMs: 0,
+        rpm: 0,
+        currentEngineRpm: 0,
+        gear: 0,
+      }
+      try {
+        ws.send(JSON.stringify(initialPayload))
+      } catch {
+        // 전송 실패 시 무시
+      }
+
+      ws.on('close', () => {
+        console.log(`[WebSocket] External client disconnected. Remaining clients: ${wss.clients.size}`)
+      })
+
+      ws.on('error', (err) => {
+        console.error('[WebSocket] Client connection error:', err.message)
+      })
+    })
+
+    wss.on('error', (error) => {
+      if (error.code === 'EADDRINUSE') {
+        console.error(`[WebSocket] Port ${wsPort} is already in use. Please configure a different WS_PORT or close the occupying process.`)
+      } else {
+        console.error('[WebSocket] Server error:', error.message)
+      }
+    })
+  } catch (error) {
+    console.error('[WebSocket] Failed to start WebSocket server:', error)
+  }
+}
+
+/**
+ * [연결된 모든 웹소켓 클라이언트에 실시간 텔레메트리 패킷 브로드캐스트]
+ * @param {object} data - 파싱 완료된 텔레메트리 데이터 객체
+ */
+function broadcastTelemetry(data) {
+  if (!wss || wss.clients.size === 0) return
+  const payload = JSON.stringify({
+    ...data,
+    tuningPurpose: currentTuningPurpose,
+    category: currentTuningPurpose, // 하위 호환용
+  })
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload, (err) => {
+        if (err) console.error('[WebSocket] Broadcast send error:', err.message)
+      })
+    }
+  })
+}
+
+/**
  * [UDP 텔레메트리 수신 서버 시작]
- * 포르자 게임에서 송신하는 UDP 패킷을 수신하여 렌더러 프로세스로 중계합니다.
- * IPC 전송 부하를 줄이기 위해 최대 약 30Hz(33ms 간격)로 전송 주기를 제한(스로틀링)합니다.
+ * 포르자 게임에서 송신하는 UDP 패킷을 수신하여 렌더러 프로세스 및 외부 웹소켓 클라이언트로 중계합니다.
+ * 전송 부하를 방지하기 위해 각각 최대 약 30Hz(33ms 간격)로 전송 주기를 제한(스로틀링)합니다.
  */
 function startTelemetryReceiver() {
   telemetrySocket = dgram.createSocket('udp4')
@@ -113,11 +203,27 @@ function startTelemetryReceiver() {
   // 패킷 수신 이벤트
   telemetrySocket.on('message', (packet) => {
     const telemetry = parseTelemetry(packet)
+    if (!telemetry) return
+
+    const telemetryWithPurpose = {
+      ...telemetry,
+      tuningPurpose: currentTuningPurpose,
+      category: currentTuningPurpose,
+    }
+
+    lastTelemetryData = telemetryWithPurpose
     const now = Date.now()
-    // 33ms 이상 경과했을 때만 렌더러(UI)로 IPC 전달 (불필요한 과부하 방지)
-    if (telemetry && overlay && now - lastTelemetrySentAt >= 33) {
+
+    // 1. Electron 오버레이 UI 렌더러로 전달 (33ms 이상 경과 시 스로틀링, 약 30fps)
+    if (overlay && now - lastTelemetrySentAt >= 33) {
       lastTelemetrySentAt = now
-      overlay.webContents.send('telemetry', telemetry)
+      overlay.webContents.send('telemetry', telemetryWithPurpose)
+    }
+
+    // 2. 외부 웹 대시보드(Next.js 등)로 웹소켓 실시간 브로드캐스트 (33ms 간격 스로틀링)
+    if (now - lastWsSentAt >= 33) {
+      lastWsSentAt = now
+      broadcastTelemetry(telemetryWithPurpose)
     }
   })
 
@@ -125,7 +231,9 @@ function startTelemetryReceiver() {
   telemetrySocket.on('error', (error) => console.error('FH6 telemetry UDP error:', error.message))
 
   // 로컬 루프백 주소(127.0.0.1) 및 지정 포트 바인딩
-  telemetrySocket.bind(telemetryPort, '127.0.0.1', () => console.log(`Listening for FH6 Data Out on UDP ${telemetryPort}`))
+  telemetrySocket.bind(telemetryPort, '127.0.0.1', () => {
+    console.log(`[Telemetry] UDP listening for FH6 Data Out on 127.0.0.1:${telemetryPort}`)
+  })
 }
 
 // [설정 파일 경로 반환] 사용자 데이터 디렉토리 내 JSON 파일 경로
@@ -287,11 +395,45 @@ app.whenReady().then(async () => {
     }
   })
 
+  // 8. 튜닝 목적(tuningPurpose) 카테고리 동기화 (자동, 로드레이스, 비포장, 크로스컨트리, 드래그, 드리프트)
+  const setTuningPurposeHandler = (_, purpose) => {
+    if (typeof purpose === 'string' && purpose.trim()) {
+      currentTuningPurpose = purpose.trim()
+      console.log(`[TuningPurpose] Updated to: ${currentTuningPurpose}`)
+
+      // 1) 캐시 갱신
+      if (lastTelemetryData) {
+        lastTelemetryData.tuningPurpose = currentTuningPurpose
+        lastTelemetryData.category = currentTuningPurpose
+        // 2) 게임 주행 패킷 유무와 무관하게 드롭다운 변경 즉시 웹소켓 클라이언트로 실시간 푸시
+        broadcastTelemetry(lastTelemetryData)
+      } else {
+        // 게임 수신 전이어도 변경된 tuningPurpose를 즉시 브로드캐스트
+        broadcastTelemetry({
+          timestamp: Date.now(),
+          tuningPurpose: currentTuningPurpose,
+          category: currentTuningPurpose,
+          isLive: false,
+          isRaceOn: false,
+          speed: 0,
+          speedKmh: 0,
+          speedMs: 0,
+          rpm: 0,
+          currentEngineRpm: 0,
+          gear: 0,
+        })
+      }
+    }
+  }
+  ipcMain.on('set-tuning-purpose', setTuningPurposeHandler)
+  ipcMain.on('set-category', setTuningPurposeHandler)
+
   // [전역 단축키 등록] 오버레이가 클릭 관통 상태여도 F10 키로 편집 모드를 켜고 끌 수 있도록 설정
   globalShortcut.register('F10', () => setEditing(!editing))
 
-  // UDP 수신기 구동 및 오버레이 윈도우 생성
+  // UDP 수신기 및 외부 연동용 웹소켓 브리지 서버 구동
   startTelemetryReceiver()
+  startWebSocketServer()
   const url = await rendererUrl()
   createWindow(url)
 
@@ -299,10 +441,11 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(url) })
 })
 
-// [앱 종료 직전 정리 작업] 등록된 단축키, UDP 소켓, 개발 서버 해제
+// [앱 종료 직전 정리 작업] 등록된 단축키, UDP 소켓, 웹소켓 서버, 개발 서버 해제
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   telemetrySocket?.close()
+  wss?.close()
   viteServer?.close()
 })
 

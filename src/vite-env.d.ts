@@ -10,6 +10,8 @@ interface Window {
     closeApp: () => void
     saveRecording: (payload: { fileName: string; content: string }) => Promise<{ success: boolean; filePath?: string; fileName?: string; error?: string }>
     openFolder: (targetPath?: string) => void
+    setTuningPurpose?: (purpose: string) => void
+    setCategory?: (category: string) => void
   }
 }
 
@@ -21,15 +23,23 @@ interface TelemetryWheel {
 }
 
 interface TelemetryData {
+  timestamp?: number
+  tuningPurpose?: string
+  category?: string
   isLive: boolean
   isRaceOn: boolean
   lateralG: number
   longitudinalG: number
   wheels: TelemetryWheel[]
   speed?: number
+  speedKmh?: number
+  speedMs?: number
   currentEngineRpm?: number
+  rpm?: number
   engineMaxRpm?: number
+  maxRpm?: number
   engineIdleRpm?: number
+  idleRpm?: number
   power?: number
   torque?: number
   boost?: number

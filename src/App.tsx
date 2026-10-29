@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ModeSwitch, OverlayMode } from './components/ModeSwitch'
 import { TuningGraph } from './components/TuningGraph'
+import { CategoryDropdown, TuningPurpose } from './components/CategoryDropdown'
 
 type WheelProps = TelemetryWheel
 
@@ -118,6 +119,8 @@ function Car() {
 interface TelemetryRecordFrame {
   timestamp: number
   elapsedMs: number
+  tuningPurpose?: string
+  category?: string
   speed: number
   rpm: number
   maxRpm: number
@@ -149,6 +152,8 @@ interface ToastInfo {
   fileName: string
   filePath?: string
   frameCount: number
+  tuningPurpose?: string
+  category?: string
 }
 
 export default function App() {
@@ -160,13 +165,28 @@ export default function App() {
   const [isRecording, setIsRecording] = useState(false)       // 주행 데이터 녹화 진행 여부
   const [recordDuration, setRecordDuration] = useState(0)     // 녹화 진행 시간(초)
   const [toast, setToast] = useState<ToastInfo | null>(null)  // 저장 완료 알림 토스트
+  const [tuningPurpose, setTuningPurpose] = useState<TuningPurpose>(() => {
+    return (
+      (localStorage.getItem('fh6_telemetry_tuning_purpose') as TuningPurpose) ||
+      (localStorage.getItem('fh6_telemetry_category') as TuningPurpose) ||
+      '자동'
+    )
+  })
 
   // 비동기 콜백 및 타이머 내부 참조용 Refs
   const isRecordingRef = useRef(false)
   const recordFramesRef = useRef<TelemetryRecordFrame[]>([])
   const recordStartTimeRef = useRef(0)
   const simStepRef = useRef(0)
+  const tuningPurposeRef = useRef<TuningPurpose>(tuningPurpose)
 
+  // 튜닝 목적(tuningPurpose) 변경 처리 및 Electron 메인 프로세스(웹소켓 브리지) 동기화
+  const handleTuningPurposeChange = (newPurpose: TuningPurpose) => {
+    setTuningPurpose(newPurpose)
+    tuningPurposeRef.current = newPurpose
+    localStorage.setItem('fh6_telemetry_tuning_purpose', newPurpose)
+    window.overlay?.setTuningPurpose?.(newPurpose)
+  }
 
   // 주행 프레임 실시간 버퍼 수집
   const captureFrame = (data: TelemetryData) => {
@@ -175,6 +195,8 @@ export default function App() {
     recordFramesRef.current.push({
       timestamp: now,
       elapsedMs: now - recordStartTimeRef.current,
+      tuningPurpose: tuningPurposeRef.current,
+      category: tuningPurposeRef.current,
       speed: data.speed ?? 0,
       rpm: data.currentEngineRpm ?? 0,
       maxRpm: data.engineMaxRpm ?? 8000,
@@ -203,6 +225,9 @@ export default function App() {
 
   // [1. 윈도우 키 이벤트 및 Electron IPC 리스너 등록]
   useEffect(() => {
+    // 초기 마운트 시 저장된 튜닝 목적을 Electron 메인 프로세스(웹소켓 브리지)로 동기화
+    window.overlay?.setTuningPurpose?.(tuningPurposeRef.current)
+
     // F10 단축키로 편집 모드 토글
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'F10') {
@@ -365,6 +390,8 @@ export default function App() {
       metadata: {
         app: 'FH6 Telemetry Overlay',
         version: '0.3.1',
+        tuningPurpose: tuningPurposeRef.current, // 🌟 튜닝 목적 변수 (자동, 로드레이스, 비포장 등)
+        category: tuningPurposeRef.current,      // 하위 호환용
         recordedAt: startTime.toISOString(),
         completedAt: endTime.toISOString(),
         durationSeconds,
@@ -407,6 +434,8 @@ export default function App() {
       fileName,
       filePath: savedPath,
       frameCount: frames.length,
+      tuningPurpose: tuningPurposeRef.current,
+      category: tuningPurposeRef.current,
     })
   }
 
@@ -462,26 +491,34 @@ export default function App() {
           <span className={`live-dot ${telemetry.isLive ? 'active' : ''}`} />
           <strong>{mode === 'tire' ? 'CHASSIS TELEMETRY' : 'TUNING DYNAMICS'}</strong>
 
-          {/* Tuning Dynamics 타이틀 옆의 record 버튼: 비기록중일 땐 빨간 점 버튼, 기록중일 땐 정지 버튼 */}
+          {/* Tuning Dynamics 타이틀 옆의 record 버튼 및 주행 카테고리 선택 드롭박스 */}
           {(mode === 'tuning' || isRecording) && (
-            <button
-              type="button"
-              className={`record-btn ${isRecording ? 'is-recording' : 'is-idle'}`}
-              onClick={isRecording ? stopRecording : startRecording}
-              onMouseEnter={() => window.overlay?.setIgnoreMouseEvents(false)}
-              onMouseLeave={() => window.overlay?.setIgnoreMouseEvents(true, true)}
-              title={isRecording ? '기록 종료 (JSON 파일 생성)' : '주행 파라미터 실시간 기록 시작 (JSON)'}
-              aria-label={isRecording ? '기록 정지' : '기록 시작'}
-            >
-              {isRecording ? (
-                <>
-                  <span className="record-stop-icon" />
-                  <span className="record-time-text">{formatDuration(recordDuration)}</span>
-                </>
-              ) : (
-                <span className="record-dot-icon" />
-              )}
-            </button>
+            <>
+              <button
+                type="button"
+                className={`record-btn ${isRecording ? 'is-recording' : 'is-idle'}`}
+                onClick={isRecording ? stopRecording : startRecording}
+                onMouseEnter={() => window.overlay?.setIgnoreMouseEvents(false)}
+                onMouseLeave={() => window.overlay?.setIgnoreMouseEvents(true, true)}
+                title={isRecording ? '기록 종료 (JSON 파일 생성)' : '주행 파라미터 실시간 기록 시작 (JSON)'}
+                aria-label={isRecording ? '기록 정지' : '기록 시작'}
+              >
+                {isRecording ? (
+                  <>
+                    <span className="record-stop-icon" />
+                    <span className="record-time-text">{formatDuration(recordDuration)}</span>
+                  </>
+                ) : (
+                  <span className="record-dot-icon" />
+                )}
+              </button>
+
+              <CategoryDropdown
+                value={tuningPurpose}
+                onChange={handleTuningPurposeChange}
+                disabled={isRecording}
+              />
+            </>
           )}
         </div>
 
@@ -514,7 +551,9 @@ export default function App() {
         >
           <span className="toast-icon">💾</span>
           <div className="toast-content">
-            <span className="toast-title">주행 기록 저장 완료 ({toast.frameCount.toLocaleString()} 프레임)</span>
+            <span className="toast-title">
+              주행 기록 저장 완료 {toast.tuningPurpose ? `· ${toast.tuningPurpose} ` : ''}({toast.frameCount.toLocaleString()} 프레임)
+            </span>
             <span className="toast-filename" title={toast.filePath || toast.fileName}>
               {toast.fileName}
             </span>
